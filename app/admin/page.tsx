@@ -95,6 +95,7 @@ export default function AdminPage() {
             }
 
             setInputPassword('');
+            setIsMounted(false);
             setIsAuthenticated(true);
         } catch {
             setLoginError('Не удалось выполнить вход.');
@@ -104,13 +105,16 @@ export default function AdminPage() {
     // Стейты для управления массивом лотов и выбранным ID лота
     const [plots, setPlots] = useState<PlotRecord[]>([]);
     const [editingPlot, setEditingPlot] = useState<PlotRecord | null>(null);
-    const [mapRefreshKey, setMapRefreshKey] = useState(0);
+    const [loadError, setLoadError] = useState('');
+    const [loadVersion, setLoadVersion] = useState(0);
+    const [saving, setSaving] = useState(false);
+    const [locationChanged, setLocationChanged] = useState(false);
     const [isMounted, setIsMounted] = useState(false);
     // Поля формы для ручного создания нового объекта (оригинальная верстка и стейты Акмаля)
     const [name, setName] = useState('');
     const [area, setArea] = useState('');
     const [buildingAreaM2, setBuildingAreaM2] = useState('');
-    const [industry, setIndustry] = useState('Sanoat / Ishlab chiqarish');
+    const [industry, setIndustry] = useState('Production');
     const [status, setStatus] = useState('Mavjud');
     const [ownershipType, setOwnershipType] = useState(OWNERSHIP_TYPE_OPTIONS[0]);
     const [propertyType, setPropertyType] = useState('land');
@@ -140,7 +144,7 @@ export default function AdminPage() {
         setName('');
         setArea('');
         setBuildingAreaM2('');
-        setIndustry('Sanoat / Ishlab chiqarish');
+        setIndustry('Production');
         setStatus('Mavjud');
         setOwnershipType(OWNERSHIP_TYPE_OPTIONS[0]);
         setPropertyType('land');
@@ -153,49 +157,45 @@ export default function AdminPage() {
         setWater('Mavjud');
         setRoad('Asfalt');
         setMarkerCoords(null);
+        setLocationChanged(false);
         setEditingPlot(null);
     };
 
-    // Главный хук инициализации данных ГИС
     useEffect(() => {
-        if (!isAuthenticated) {
-            return;
-        }
-
-        // Запрашиваем данные из нашей новой онлайн-базы через API-роут
-        fetch('/api/save-plots?adminRaw=1')
-            .then(res => {
-                if (!res.ok) throw new Error(`Ошибка сервера: ${res.status}`);
-                return res.json();
-            })
-            .then(async (data) => {
-
-                console.log('TOTAL:', data.length);
-
-                const ids = data.map((x: PlotRecord) => x.id);
-                console.log('UNIQUE:', new Set(ids).size);
-
-                if (Array.isArray(data) && data.length > 0) {
-                    console.log(`Успешно загружено ${data.length} лотов из Supabase.`);
-                    console.log('DATA LENGTH:', data.length);
-                    console.log('FIRST ID:', data[0]?.id);
+        if (!isAuthenticated) return;
+        const controller = new AbortController();
+        fetch('/api/save-plots?adminRaw=1', { cache: 'no-store', signal: controller.signal })
+            .then(async response => {
+                if (response.status === 401) {
+                    setIsAuthenticated(false);
+                    throw new Error('Сессия истекла. Войдите снова.');
+                }
+                if (!response.ok || response.headers.get('X-Data-Source') !== 'supabase') {
+                    throw new Error('Рабочая база недоступна. Резервные записи нельзя редактировать.');
+                }
+                const data: unknown = await response.json();
+                if (!Array.isArray(data)) throw new Error('Список участков не получен.');
+                if (!controller.signal.aborted) {
                     setPlots(data);
-                    console.log('PLOTS STATE:', data);
-                    console.log('SET PLOTS DONE');
+                    setLoadError('');
                 }
             })
-            .catch(err => {
-                console.error("Критическая ошибка ГИС при инициализации:", err);
+            .catch((error: unknown) => {
+                if (!controller.signal.aborted) {
+                    setPlots([]);
+                    setLoadError(error instanceof Error ? error.message : 'Не удалось загрузить участки.');
+                }
             })
-            .finally(() => {
-                // Сигнализируем, что клиент готов и можно безопасно рендерить карту Leaflet
-                setIsMounted(true);
-            });
-    }, [isAuthenticated]);
+            .finally(() => { if (!controller.signal.aborted) setIsMounted(true); });
+        return () => controller.abort();
+    }, [isAuthenticated, loadVersion]);
 
-    // Функция срабатывает, когда пользователь производит клик по Leaflet-карте справа
     const handleMapClick = (lat: number, lng: number) => {
+        // A map click is a pin, not a replacement for a surveyed boundary.
+        const boundary = editingPlot?.polygonCoordinates ?? editingPlot?.polygon_coords;
+        if (Array.isArray(boundary) && boundary.length >= 3 && Array.isArray(boundary[0])) return;
         setMarkerCoords([lat, lng]);
+        setLocationChanged(true);
     };
 
     const handlePhotoUpload = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -246,7 +246,7 @@ export default function AdminPage() {
     };
 
     const handleSelectPlotForEdit = (plot: PlotRecord | null) => {
-        if (!plot) { setEditingPlot(null); return; }
+        if (!plot) { resetForm(); return; }
         const infrastructure = plot.infrastructure || {};
         const polygonCoordinates = plot.polygonCoordinates || plot.polygon_coords;
         const firstPoint = Array.isArray(polygonCoordinates?.[0])
@@ -254,6 +254,7 @@ export default function AdminPage() {
             : polygonCoordinates;
 
         setEditingPlot(plot);
+        setLocationChanged(false);
         setName(plot.name || '');
         setArea(plot.area !== undefined && plot.area !== null ? String(plot.area) : '');
         setBuildingAreaM2(plot.building_area_m2 !== undefined && plot.building_area_m2 !== null ? String(plot.building_area_m2) : String(plot.buildingAreaM2 ?? ''));
@@ -276,150 +277,87 @@ export default function AdminPage() {
     };
 
 
-    // СПОСОБ №2: СОЗДАНИЕ СОВЕРШЕННО НОВОГО ЛОТА ЧЕРЕЗ ФОРМУ ВРУЧНУЮ
+    const writePlot = async (method: 'POST' | 'PATCH' | 'DELETE', values: Record<string, unknown>) => {
+        const response = await fetch('/api/save-plots', {
+            method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values)
+        });
+        const data = await response.json().catch(() => null);
+        if (response.status === 401) {
+            resetForm();
+            setIsMounted(false);
+            setIsAuthenticated(false);
+        }
+        if (!response.ok || !data?.success) {
+            throw new Error(data?.error || `Ошибка сервера: ${response.status}`);
+        }
+        return data as { success: true; plot?: PlotRecord; id?: PlotRecord['id'] };
+    };
+
     const handleSavePlot = async (e: React.FormEvent) => {
         e.preventDefault();
-
-        if (editingPlot) {
-            if (!name || !area || !imageUrl) {
-                alert('Заполните обязательные поля (Название, Площадь, Фото)!');
-                return;
-            }
-
-            const updatedPlot = {
-                ...editingPlot,
-                name,
-                area: parseFloat(area),
-                building_area_m2: buildingAreaM2 ? parseFloat(buildingAreaM2) : null,
-                industry,
-                status,
-                ownership_type: ownershipType,
-                property_type: propertyType,
-                image: imageUrl,
-                auksionUrl: auksionUrl || '',
-                infrastructure: { gas, power, water, road },
-                polygonCoordinates: editingPlot.polygonCoordinates || editingPlot.polygon_coords || []
-            };
-
-            try {
-                const res = await fetch('/api/save-plots', {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(updatedPlot)
-                });
-
-                if (!res.ok) {
-                    const errData = await res.json().catch(() => ({}));
-                    throw new Error(errData.error || `Код ответа сервера: ${res.status}`);
-                }
-
-                const data = await res.json();
-                if (data.success) {
-                    setPlots(prev => prev.map(plot => plot.id === updatedPlot.id ? updatedPlot : plot));
-                    setSuccessMessage(true);
-                    resetForm();
-                    setMapRefreshKey(prev => prev + 1);
-                    setTimeout(() => setSuccessMessage(false), 4000);
-                }
-            } catch (err: unknown) {
-                alert(`Ошибка при сохранении изменений: ${err instanceof Error ? err.message : 'Unknown error'}`);
-            }
+        if (saving || !isMounted || loadError) return;
+        const areaValue = Number(area);
+        const buildingValue = buildingAreaM2 ? Number(buildingAreaM2) : null;
+        if (!name.trim() || !Number.isFinite(areaValue) || areaValue <= 0 || !imageUrl ||
+            (buildingValue !== null && (!Number.isFinite(buildingValue) || buildingValue <= 0)) ||
+            (!editingPlot && !markerCoords)) {
+            alert('Укажите название, положительную площадь и фото. Для нового участка поставьте точку на карте.');
             return;
         }
 
-        if (!name || !area || !imageUrl || !markerCoords) {
-            alert('Заполните обязательные поля (Название, Площадь, Фото) и кликните на карту!');
-            return;
-        }
-
-        const lat = markerCoords[0];
-        const lng = markerCoords[1];
-        const offset = 0.0015;
-
-        // Строим четыре точки полигона для новой зоны
-        const generatedPolygon: [number, number][] = [
-            [lat, lng],
-            [lat + offset, lng],
-            [lat + offset, lng + offset * 1.5],
-            [lat, lng + offset * 1.5]
-        ];
-
-        // Формируем структуру нового объекта
-        const newPlot: PlotRecord = {
-            id: Date.now(), // Уникальный ID на базе времени создания
-            name,
-            area: parseFloat(area),
-            building_area_m2: buildingAreaM2 ? parseFloat(buildingAreaM2) : null,
-            industry,
-            status,
-            ownership_type: ownershipType,
-            property_type: propertyType,
-            image: imageUrl,
-            auksionUrl: auksionUrl || '',
-            infrastructure: { gas, power, water, road },
-            polygonCoordinates: generatedPolygon
+        const fields = {
+            id: editingPlot?.id ?? Date.now(),
+            name: name.trim(),
+            area: areaValue,
+            building_area_m2: buildingValue,
+            industry, status, ownership_type: ownershipType, property_type: propertyType,
+            image: imageUrl, auksionUrl: auksionUrl || '',
+            infrastructure: { ...editingPlot?.infrastructure, gas, power, water, road },
+            ...((!editingPlot || locationChanged) && markerCoords ? { polygonCoordinates: [markerCoords] } : {}),
         };
-
-        // Вживляем новый лот в начало текущего списка
-        const updatedPlots = [newPlot, ...plots];
-        setPlots(updatedPlots);
-
-        // Отправляем финальный массив на бэкенд-сохранение
+        setSaving(true);
         try {
-            const res = await fetch('/api/save-plots', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(updatedPlots)
-            });
-
-            if (!res.ok) {
-                const errData = await res.json().catch(() => ({}));
-                throw new Error(errData.error || `Код ответа сервера: ${res.status}`);
-            }
-
-            const data = await res.json();
-            if (data.success) {
-                setSuccessMessage(true);
-                // Зачищаем форму после успешной отправки данных
-                setName(''); setArea(''); setBuildingAreaM2(''); setImageUrl('');
-                setPropertyType('land');
-                setMarkerCoords(null);
-                setMapRefreshKey(prev => prev + 1);
-                setTimeout(() => setSuccessMessage(false), 4000);
-            }
+            const { plot } = await writePlot(editingPlot ? 'PATCH' : 'POST', fields);
+            if (!plot) throw new Error('Сервер не вернул сохранённый участок.');
+            setPlots(prev => [plot, ...prev.filter(item => String(item.id) !== String(plot.id))]);
+            setSuccessMessage(true);
+            resetForm();
+            setTimeout(() => setSuccessMessage(false), 4000);
         } catch (err: unknown) {
-            alert(`Ошибка при добавлении нового лота: ${err instanceof Error ? err.message : 'Unknown error'}`);
+            alert(`Не удалось сохранить участок: ${err instanceof Error ? err.message : 'Неизвестная ошибка'}`);
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleDeletePlot = async () => {
-        if (!editingPlot) return;
-
-        const confirmed = window.confirm('Вы действительно хотите удалить этот объект? Это действие нельзя отменить.');
-        if (!confirmed) return;
-
+        if (!editingPlot || saving || loadError) return;
+        if (!window.confirm('Вы действительно хотите удалить этот объект? Это действие нельзя отменить.')) return;
+        setSaving(true);
         try {
-            const res = await fetch('/api/save-plots', {
-                method: 'DELETE',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: editingPlot.id })
-            });
-
-            if (!res.ok) {
-                const errData = await res.json().catch(() => ({}));
-                throw new Error(errData.error || `Код ответа сервера: ${res.status}`);
-            }
-
-            const data = await res.json();
-            if (data.success) {
-                setPlots(prev => prev.filter(plot => plot.id !== editingPlot.id));
-                setSuccessMessage(true);
-                resetForm();
-                setMapRefreshKey(prev => prev + 1);
-                setTimeout(() => setSuccessMessage(false), 4000);
-            }
+            const { id } = await writePlot('DELETE', { id: editingPlot.id });
+            setPlots(prev => prev.filter(plot => String(plot.id) !== String(id)));
+            setSuccessMessage(true);
+            resetForm();
+            setTimeout(() => setSuccessMessage(false), 4000);
         } catch (err: unknown) {
-            alert(`Ошибка при удалении объекта: ${err instanceof Error ? err.message : 'Unknown error'}`);
+            alert(`Ошибка при удалении объекта: ${err instanceof Error ? err.message : 'Неизвестная ошибка'}`);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleLogout = async () => {
+        try {
+            const response = await fetch('/api/admin/logout', { method: 'POST' });
+            if (!response.ok) throw new Error();
+            setIsAuthenticated(false);
+            setIsMounted(false);
+            setPlots([]);
+            setLoadError('');
+            resetForm();
+        } catch {
+            alert('Не удалось выйти из админки. Повторите попытку.');
         }
     };
 
@@ -438,7 +376,7 @@ export default function AdminPage() {
                 <form onSubmit={handleLogin} className="bg-slate-800 p-8 rounded-2xl shadow-xl max-w-sm w-full border border-slate-700">
                     <div className="flex items-center gap-2 mb-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <h2 className="text-xl font-bold text-white tracking-tight">Piskent Invest AI</h2>
+                        <h2 className="text-xl font-bold text-white tracking-tight">Пискент ГЕО АИ</h2>
                     </div>
                     <p className="text-xs text-slate-400 mb-6 font-medium">Вход в панель управления хокимията</p>
 
@@ -471,10 +409,11 @@ export default function AdminPage() {
                 <div>
                     <div className="flex justify-between items-center pb-4 border-b border-slate-800 mb-6">
                         <div>
-                            <h1 className="text-base font-black text-white uppercase tracking-wider">Piskent Invest AI</h1>
+                            <h1 className="text-base font-black text-white uppercase tracking-wider">Пискент ГЕО АИ</h1>
                             <p className="text-[10px] text-cyan-400 font-bold uppercase tracking-widest mt-0.5">Админ-панель отдела инвестиций</p>
                         </div>
                         <div className="flex flex-wrap gap-2">
+                            <button type="button" onClick={handleLogout} disabled={saving} className="px-3 py-1.5 bg-slate-800 rounded-xl text-[11px]">Выйти</button>
                             <Link href="/admin/audit" className="px-3 py-1.5 bg-emerald-900/60 hover:bg-emerald-800 rounded-xl text-[11px] font-bold text-emerald-200 transition-all">Аудит базы ↗</Link>
                         <Link href="/" className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-[11px] font-bold text-slate-300 transition-all">
                             ◀ На сайт инвестора
@@ -482,6 +421,9 @@ export default function AdminPage() {
                         </div>
                     </div>
 
+                    {loadError && <div role="alert" className="mb-4 text-sm text-red-300">
+                        {loadError} <button type="button" className="underline" onClick={() => setLoadVersion(v => v + 1)}>Повторить</button>
+                    </div>}
                     {successMessage && (
                         <div className="mb-4 p-3 bg-emerald-950/80 border border-emerald-800 text-emerald-300 text-xs rounded-xl font-bold animate-fade-in">
                             🎉 Данные успешно сохранены в общую базу проекта!
@@ -490,6 +432,18 @@ export default function AdminPage() {
 
 
 
+                    <label className="mb-4 block text-xs">
+                        Объект для редактирования
+                        <select aria-label="Объект для редактирования" value={editingPlot ? String(editingPlot.id) : ''}
+                            disabled={saving || Boolean(loadError)}
+                            onChange={e => handleSelectPlotForEdit(plots.find(plot => String(plot.id) === e.target.value) ?? null)}
+                            className="mt-1 block w-full rounded-lg border border-slate-700 bg-[#040814] p-2">
+                            <option value="">Новый объект</option>
+                            {plots.map(plot => <option key={plot.id} value={String(plot.id)}>{plot.name || String(plot.id)}</option>)}
+                        </select>
+                    </label>
+                    {editingPlot && (editingPlot.polygonCoordinates ?? editingPlot.polygon_coords ?? []).length >= 3 &&
+                        <p className="mb-3 text-xs text-slate-400">Существующие границы сохраняются при редактировании.</p>}
                     {/* ФОРМА ИНСТРУМЕНТА №2 */}
                     <form onSubmit={handleSavePlot} className="space-y-4 mt-4">
                         <div>
@@ -646,15 +600,15 @@ export default function AdminPage() {
 
                         {editingPlot ? (
                             <div className="grid grid-cols-2 gap-3">
-                                <button type="submit" className="w-full py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all">
+                                <button type="submit" disabled={saving || !isMounted || Boolean(loadError)} className="w-full py-3 disabled:opacity-50 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all">
                                     💾 Сохранить изменения
                                 </button>
-                                <button type="button" onClick={handleDeletePlot} className="w-full py-3 bg-red-700 hover:bg-red-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all">
+                                <button type="button" onClick={handleDeletePlot} disabled={saving || Boolean(loadError)} className="w-full py-3 bg-red-700 hover:bg-red-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all">
                                     Удалить объект
                                 </button>
                             </div>
                         ) : (
-                            <button type="submit" className="w-full py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all">
+                            <button type="submit" disabled={saving || !isMounted || Boolean(loadError)} className="w-full py-3 disabled:opacity-50 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all">
                                 💾 Создать и внедрить в общую базу
                             </button>
                         )}
@@ -667,7 +621,7 @@ export default function AdminPage() {
             <div className="flex-1 h-full relative bg-[#040814]">
                 {isMounted && (
                     <MyInvestmentMap
-                        key={`admin-map-${mapRefreshKey}`}
+                        adminPlots={plots}
                         viewport={null}
                         selectedPlot={editingPlot}
                         onSelectPlot={handleSelectPlotForEdit}

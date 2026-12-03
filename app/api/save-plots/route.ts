@@ -7,29 +7,16 @@ import path from 'path';
 import { verifyAdminSession } from '@/lib/adminAuth';
 import { hasAcceptableJsonSize, isSameOriginRequest } from '@/lib/requestSecurity';
 
-const PLOTS_CACHE_TTL_MS = 60_000;
-let plotsCache: { data: PlotRecord[]; expiresAt: number; source: string } | null = null;
 const PROPERTY_TYPES = ['land', 'building', 'land_building'];
 
-function jsonWithCache(data: PlotRecord[], source = 'supabase') {
+function plotsResponse(data: PlotRecord[], source = 'supabase') {
     return NextResponse.json(data, {
         headers: {
-            'Cache-Control': 'no-store',
+            'Cache-Control': 'private, no-store',
+            'Vary': 'Cookie',
             'X-Data-Source': source,
         },
     });
-}
-
-function rememberPlots(data: PlotRecord[], source = 'supabase') {
-    plotsCache = {
-        data,
-        expiresAt: Date.now() + PLOTS_CACHE_TTL_MS,
-        source,
-    };
-}
-
-function clearPlotsCache() {
-    plotsCache = null;
 }
 
 function getPlotImage(plot: PlotRecord) {
@@ -63,44 +50,109 @@ function normalizePlot(plot: PlotRecord) {
     };
 }
 
-function normalizePlotForDb(plot: PlotRecord) {
-    const dbPlot = normalizePlot(plot);
+class InvalidPlot extends Error {}
 
-    if (dbPlot.image && !isAllowedHttpsUrl(dbPlot.image)) {
-        throw new Error('Ссылка на изображение должна использовать HTTPS');
+function inputObject(value: unknown): Record<string, unknown> {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new InvalidPlot('Запрос должен содержать один объект.');
     }
-    if (dbPlot.auksionUrl && !isAllowedAuctionUrl(dbPlot.auksionUrl)) {
-        throw new Error('Ссылка на аукцион должна вести на e-auksion.uz по HTTPS');
-    }
-
-    delete dbPlot.image_url;
-    delete dbPlot.polygon_coords;
-    delete dbPlot.auksion_url;
-    delete dbPlot.ownershipType;
-    delete dbPlot.propertyType;
-    delete dbPlot.buildingAreaM2;
-
-    return {
-        ...dbPlot,
-        image: getPlotImage(plot),
-    };
+    return value as Record<string, unknown>;
 }
 
-function isAllowedHttpsUrl(value: string) {
-    try {
-        return new URL(value).protocol === 'https:';
-    } catch {
-        return false;
+function parseId(value: unknown): number {
+    const id = typeof value === 'string' && /^[0-9]+$/.test(value) ? Number(value) : value;
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+        throw new InvalidPlot('Неверный ID объекта.');
     }
+    return id;
 }
 
-function isAllowedAuctionUrl(value: string) {
-    try {
-        const url = new URL(value);
-        return url.protocol === 'https:' && (url.hostname === 'e-auksion.uz' || url.hostname.endsWith('.e-auksion.uz'));
-    } catch {
-        return false;
+async function readInput(request: Request) {
+    return inputObject(await request.json().catch(() => null));
+}
+
+function normalizePlotForDb(input: Record<string, unknown>, creating: boolean) {
+    const output: Record<string, unknown> = {};
+    if (creating || 'name' in input) {
+        if (typeof input.name !== 'string' || !input.name.trim()) throw new InvalidPlot('Введите название объекта.');
+        output.name = input.name.trim();
     }
+
+    for (const key of ['area', 'building_area_m2']) {
+        if (!(key in input)) continue;
+        const value = input[key];
+        if (value === null && key === 'building_area_m2') {
+            output[key] = null;
+        } else if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+            throw new InvalidPlot('Площадь должна быть положительным числом.');
+        } else {
+            output[key] = value;
+        }
+    }
+
+    for (const key of ['industry', 'status', 'ownership_type', 'property_type']) {
+        if (!(key in input)) continue;
+        const value = input[key];
+        if (typeof value !== 'string' || (key === 'property_type' && !PROPERTY_TYPES.includes(value))) {
+            throw new InvalidPlot('Недопустимое значение поля ' + key);
+        }
+        output[key] = value;
+    }
+
+    for (const key of ['image', 'auksionUrl']) {
+        if (!(key in input)) continue;
+        const value = input[key];
+        if (typeof value !== 'string') throw new InvalidPlot('Недопустимая ссылка.');
+        if (value) {
+            try {
+                const url = new URL(value);
+                if (url.protocol !== 'https:' || (key === 'auksionUrl' &&
+                    url.hostname !== 'e-auksion.uz' && !url.hostname.endsWith('.e-auksion.uz'))) throw new Error();
+            } catch {
+                throw new InvalidPlot(key === 'image' ? 'Фото должно использовать HTTPS.' : 'Ссылка должна вести на e-auksion.uz по HTTPS.');
+            }
+        }
+        output[key] = value;
+    }
+
+    if ('infrastructure' in input) {
+        const infra = inputObject(input.infrastructure);
+        if (Object.values(infra).some(value => value !== null && !['string', 'number', 'boolean'].includes(typeof value))) {
+            throw new InvalidPlot('Неверные данные инфраструктуры.');
+        }
+        output.infrastructure = infra;
+    }
+
+    if ('polygonCoordinates' in input) {
+        const coordinates = input.polygonCoordinates;
+        if (!Array.isArray(coordinates) || coordinates.length !== 1 ||
+            !Array.isArray(coordinates[0]) || coordinates[0].length !== 2) throw new InvalidPlot('Укажите одну точку на карте.');
+        const [lat, lng] = coordinates[0];
+        if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng) ||
+            Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) throw new InvalidPlot('Неверные координаты.');
+        output.polygonCoordinates = coordinates;
+    }
+
+    if (creating && (!output.area || !output.image || !output.polygonCoordinates)) {
+        throw new InvalidPlot('Для нового объекта укажите площадь, фото и точку на карте.');
+    }
+    if (Object.keys(output).length === 0) throw new InvalidPlot('Нет полей для сохранения.');
+    return output;
+}
+
+function writeError(error: unknown) {
+    if (error instanceof InvalidPlot) {
+        return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+    }
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === '23505') {
+        return NextResponse.json({ success: false, error: 'Запись с таким ID уже существует. Повторите добавление.' }, { status: 409 });
+    }
+    console.error('Plot write failed', error);
+    return NextResponse.json({ success: false, error: 'Не удалось выполнить операцию с участком.' }, { status: 500 });
+}
+
+function notFound() {
+    return NextResponse.json({ success: false, error: 'Участок больше не найден. Обновите список.' }, { status: 404 });
 }
 
 async function authorizeMutation(request: Request) {
@@ -127,147 +179,74 @@ function readLocalPlots() {
     return parsedData.map(normalizePlot);
 }
 
-// Reading must remain available even when Supabase is paused or misconfigured.
 export async function GET(request: Request) {
-    const wantsOriginal = new URL(request.url).searchParams.get('adminRaw') === '1';
-    const adminRaw = wantsOriginal && await verifyAdminSession();
+    const adminRaw = new URL(request.url).searchParams.get('adminRaw') === '1';
+    if (adminRaw && !(await verifyAdminSession())) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'private, no-store', 'Vary': 'Cookie' } });
+    }
     try {
-        if (!adminRaw && plotsCache && plotsCache.expiresAt > Date.now()) {
-            return jsonWithCache(plotsCache.data, plotsCache.source);
-        }
-
-        const supabase = getSupabaseClient();
-        const { data: plots, error } = await supabase
-            .from('piskent_plots')
-            .select('*')
-            .order('id', { ascending: true });
-
+        const { data: plots, error } = await getSupabaseClient()
+            .from('piskent_plots').select('*').order('id', { ascending: true });
         if (error) throw error;
-
-        if (!plots || plots.length === 0) {
-            const localPlots = readLocalPlots();
-            if (adminRaw) return jsonWithCache(localPlots, 'local-fallback');
-            const publicPlots = localPlots.map(quarantineHistoricalAuctionFields);
-            rememberPlots(publicPlots, 'local-fallback');
-            return jsonWithCache(publicPlots, 'local-fallback');
-        }
-
-        const normalizedPlots = (plots || []).map(normalizePlot);
-        if (adminRaw) return jsonWithCache(normalizedPlots);
-        const publicPlots = normalizedPlots.map(quarantineHistoricalAuctionFields);
-        rememberPlots(publicPlots);
-        return jsonWithCache(publicPlots);
+        const normalized = (plots ?? []).map(normalizePlot);
+        return plotsResponse(adminRaw ? normalized : normalized.map(quarantineHistoricalAuctionFields));
     } catch (error) {
-        console.error('Supabase plots read failed, using local fallback:', error);
-
+        console.error('Supabase plots read failed', error);
+        if (adminRaw) {
+            return NextResponse.json({ error: 'Рабочая база недоступна.' }, { status: 503 });
+        }
         try {
-            const localPlots = readLocalPlots();
-            if (adminRaw) return jsonWithCache(localPlots, 'local-fallback');
-            const publicPlots = localPlots.map(quarantineHistoricalAuctionFields);
-            rememberPlots(publicPlots, 'local-fallback');
-            return jsonWithCache(publicPlots, 'local-fallback');
+            return plotsResponse(readLocalPlots().map(quarantineHistoricalAuctionFields), 'local-fallback');
         } catch (fallbackError) {
-            const message = fallbackError instanceof Error ? fallbackError.message : 'Unknown fallback error';
-            return NextResponse.json(
-                { success: false, error: `Ошибка загрузки лотов: ${message}` },
-                { status: 500 }
-            );
+            console.error('Plot fallback failed', fallbackError);
+            return NextResponse.json({ error: 'Не удалось загрузить участки.' }, { status: 503 });
         }
     }
 }
-// 2. МЕТОД POST: Сохранение изменений координат из формы админки (ОДИН ЭКЗЕМПЛЯР)
+
 export async function POST(request: Request) {
     const authError = await authorizeMutation(request);
     if (authError) return authError;
-
     try {
-        const supabase = getSupabaseAdminClient();
-        const incomingData = await request.json();
-
-        if (!incomingData) {
-            return NextResponse.json({ success: false, error: 'Данные запроса пусты' }, { status: 400 });
-        }
-
-        const plotsToSave = Array.isArray(incomingData)
-            ? incomingData.map(normalizePlotForDb)
-            : normalizePlotForDb(incomingData);
-
-        if (Array.isArray(plotsToSave) && plotsToSave.length > 500) {
-            return NextResponse.json({ success: false, error: 'Слишком много объектов' }, { status: 400 });
-        }
-
-        const { error } = await supabase
-            .from('piskent_plots')
-            .upsert(plotsToSave, { onConflict: 'id' });
-
+        const input = await readInput(request);
+        const plot = { id: parseId(input.id), ...normalizePlotForDb(input, true) };
+        const { data, error } = await getSupabaseAdminClient()
+            .from('piskent_plots').insert(plot).select('*').single();
         if (error) throw error;
-
-        clearPlotsCache();
-        return NextResponse.json({ success: true, message: 'Координаты лотов успешно обновлены!' });
-    } catch (error: unknown) {
-        return NextResponse.json(
-            { success: false, error: `Ошибка записи в Supabase: ${error instanceof Error ? error.message : 'Unknown error'}` },
-            { status: 500 }
-        );
+        return NextResponse.json({ success: true, plot: normalizePlot(data) }, { status: 201 });
+    } catch (error) {
+        return writeError(error);
     }
 }
 
 export async function PATCH(request: Request) {
     const authError = await authorizeMutation(request);
     if (authError) return authError;
-
     try {
-        const supabase = getSupabaseAdminClient();
-        const incomingData = await request.json();
-
-        if (!incomingData || !incomingData.id) {
-            return NextResponse.json({ success: false, error: 'ID объекта обязателен для обновления' }, { status: 400 });
-        }
-
-        const plotToUpdate = normalizePlotForDb(incomingData);
-
-        const { error } = await supabase
-            .from('piskent_plots')
-            .update(plotToUpdate)
-            .eq('id', incomingData.id);
-
+        const input = await readInput(request);
+        const id = parseId(input.id);
+        const fields = normalizePlotForDb(input, false);
+        const { data, error } = await getSupabaseAdminClient()
+            .from('piskent_plots').update(fields).eq('id', id).select('*').maybeSingle();
         if (error) throw error;
-
-        clearPlotsCache();
-        return NextResponse.json({ success: true, message: 'Объект успешно обновлен!' });
-    } catch (error: unknown) {
-        return NextResponse.json(
-            { success: false, error: `Ошибка обновления в Supabase: ${error instanceof Error ? error.message : 'Unknown error'}` },
-            { status: 500 }
-        );
+        if (!data) return notFound();
+        return NextResponse.json({ success: true, plot: normalizePlot(data) });
+    } catch (error) {
+        return writeError(error);
     }
 }
 
 export async function DELETE(request: Request) {
     const authError = await authorizeMutation(request);
     if (authError) return authError;
-
     try {
-        const supabase = getSupabaseAdminClient();
-        const incomingData = await request.json();
-
-        if (!incomingData || incomingData.id === undefined || incomingData.id === null) {
-            return NextResponse.json({ success: false, error: 'ID объекта обязателен для удаления' }, { status: 400 });
-        }
-
-        const { error } = await supabase
-            .from('piskent_plots')
-            .delete()
-            .eq('id', incomingData.id);
-
+        const id = parseId((await readInput(request)).id);
+        const { data, error } = await getSupabaseAdminClient()
+            .from('piskent_plots').delete().eq('id', id).select('id').maybeSingle();
         if (error) throw error;
-
-        clearPlotsCache();
-        return NextResponse.json({ success: true, message: 'Объект успешно удален!' });
-    } catch (error: unknown) {
-        return NextResponse.json(
-            { success: false, error: `Ошибка удаления в Supabase: ${error instanceof Error ? error.message : 'Unknown error'}` },
-            { status: 500 }
-        );
+        if (!data) return notFound();
+        return NextResponse.json({ success: true, id: data.id });
+    } catch (error) {
+        return writeError(error);
     }
 }

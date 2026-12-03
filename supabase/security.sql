@@ -16,6 +16,9 @@ on public.district_profile for select
 to anon, authenticated
 using (true);
 
+revoke insert, update, delete, truncate, references, trigger
+on table public.piskent_plots, public.district_profile from public, anon, authenticated;
+
 -- No INSERT/UPDATE/DELETE policy is intentionally created for anon/authenticated.
 -- Administrative writes must use a server-only service-role client after this policy is enabled.
 

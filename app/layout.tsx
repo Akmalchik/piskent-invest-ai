@@ -4,7 +4,7 @@ import "./globals.css";
 import 'leaflet/dist/leaflet.css';
 
 const siteUrl = "https://www.piskentinvest.uz";
-const title = "Piskent Invest AI — Piskent tumani investitsiya portali";
+const title = "Пискент ГЕО АИ";
 const description = "Piskent tumanidagi investitsiya obyektlari, yer maydonlari, binolar va infratuzilma imkoniyatlarini xarita va sun’iy intellekt yordamida ko‘rsatib beruvchi raqamli portal.";
 
 export const metadata: Metadata = {
@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   title,
   description,
   keywords: [
+    "Пискент ГЕО АИ",
     "Piskent Invest AI",
     "Piskent invest",
     "Piskent investitsiya",
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
     "Пискент инвестиция",
   ],
   authors: [{ name: "Piskent tumani hokimligi" }],
-  creator: "Piskent Invest",
+  creator: title,
   publisher: "Piskent tumani hokimligi",
   robots: {
     index: true,
@@ -39,7 +40,7 @@ export const metadata: Metadata = {
     title,
     description,
     url: siteUrl,
-    siteName: "Piskent Invest AI",
+    siteName: title,
     locale: "uz_UZ",
     type: "website",
   },

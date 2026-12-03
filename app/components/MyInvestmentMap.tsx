@@ -79,6 +79,8 @@ function getPlotImage(plot: PlotRecord) {
     return plot.image || plot.image_url || plot.photo_url || null;
 }
 
+const EMPTY_PLOTS: PlotRecord[] = [];
+
 function withPlotImage(plot: PlotRecord) {
     return {
         ...plot,
@@ -123,7 +125,8 @@ export default function MyInvestmentMap({
     lang,
     isAdminMode = false,
     onMapClick,
-    adminMarkerCoords
+    adminMarkerCoords,
+    adminPlots
 }: {
     viewport: MapViewport | null | undefined,
     selectedPlot: PlotRecord | null,
@@ -131,7 +134,8 @@ export default function MyInvestmentMap({
     lang: string,
     isAdminMode?: boolean,
     onMapClick?: (lat: number, lng: number) => void,
-    adminMarkerCoords?: [number, number] | null
+    adminMarkerCoords?: [number, number] | null,
+    adminPlots?: PlotRecord[]
 }) {
     const defaultCenter: [number, number] = [40.8934, 69.3122];
     const defaultZoom = 13;
@@ -140,7 +144,8 @@ export default function MyInvestmentMap({
     const [statusFilter, setStatusFilter] = useState('Barchasi');
     const [isPanelVisible, setIsPanelVisible] = useState(true);
     const [isMobilePanelVisible, setIsMobilePanelVisible] = useState(false);
-    const [plots, setPlots] = useState<PlotRecord[]>([]);
+    const [publicPlots, setPublicPlots] = useState<PlotRecord[]>([]);
+    const plots = isAdminMode ? (adminPlots ?? EMPTY_PLOTS) : publicPlots;
     const [dataNotice, setDataNotice] = useState<string | null>(null);
     const [selectedIndustry, setSelectedIndustry] = useState<string | null>(null);
     const [propertyTypeFilter, setPropertyTypeFilter] = useState('all');
@@ -150,6 +155,7 @@ export default function MyInvestmentMap({
     const [mapZoom, setMapZoom] = useState(defaultZoom);
 
     useEffect(() => {
+        if (isAdminMode) return;
         let isCancelled = false;
 
         async function loadPlots() {
@@ -161,7 +167,7 @@ export default function MyInvestmentMap({
                 if (!Array.isArray(data)) throw new Error('API response is not an array');
 
                 if (!isCancelled) {
-                    setPlots(data.map(withPlotImage));
+                    setPublicPlots(data.map(withPlotImage));
                     setDataNotice(
                         response.headers.get('X-Data-Source') === 'local-fallback'
                             ? 'База временно недоступна. Показаны резервные данные.'
@@ -178,7 +184,7 @@ export default function MyInvestmentMap({
                     if (!Array.isArray(fallbackData)) throw new Error('Fallback is not an array');
 
                     if (!isCancelled) {
-                        setPlots(fallbackData.map(withPlotImage));
+                        setPublicPlots(fallbackData.map(withPlotImage));
                         setDataNotice('База временно недоступна. Показаны резервные данные.');
                     }
                 } catch (fallbackError) {
@@ -192,7 +198,7 @@ export default function MyInvestmentMap({
         return () => {
             isCancelled = true;
         };
-    }, []);
+    }, [isAdminMode]);
 
     // Deep links open the exact mapped property, not merely the approximate viewport.
     useEffect(() => {
@@ -203,7 +209,7 @@ export default function MyInvestmentMap({
 
     // ОБЪЕДИНЕННЫЙ ФИЛЬТР
     const filteredPlots = plots.filter(plot => {
-        if (!visibleMapPlot(plot)) return false;
+        if (isAdminMode ? !getPlotCenter(plot) : !visibleMapPlot(plot)) return false;
         const matchesStatus = statusFilter === 'Barchasi' || plot.status === statusFilter;
         const plotPropertyType = normalizePropertyType(plot.property_type || plot.propertyType);
         const matchesPropertyType = propertyTypeFilter === 'all' || plotPropertyType === propertyTypeFilter;
