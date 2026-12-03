@@ -376,7 +376,7 @@ export default function AdminPage() {
                 <form onSubmit={handleLogin} className="bg-slate-800 p-8 rounded-2xl shadow-xl max-w-sm w-full border border-slate-700">
                     <div className="flex items-center gap-2 mb-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <h2 className="text-xl font-bold text-white tracking-tight">Piskent Invest AI</h2>
+                        <h2 className="text-xl font-bold text-white tracking-tight">Пискент ГЕО АИ</h2>
                     </div>
                     <p className="text-xs text-slate-400 mb-6 font-medium">Вход в панель управления хокимията</p>
 
@@ -409,7 +409,7 @@ export default function AdminPage() {
                 <div>
                     <div className="flex justify-between items-center pb-4 border-b border-slate-800 mb-6">
                         <div>
-                            <h1 className="text-base font-black text-white uppercase tracking-wider">Piskent Invest AI</h1>
+                            <h1 className="text-base font-black text-white uppercase tracking-wider">Пискент ГЕО АИ</h1>
                             <p className="text-[10px] text-cyan-400 font-bold uppercase tracking-widest mt-0.5">Админ-панель отдела инвестиций</p>
                         </div>
                         <div className="flex flex-wrap gap-2">

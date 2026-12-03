@@ -11,7 +11,7 @@ type Category = 'all' | 'land' | 'building' | 'land_building';
 const words = {
   uz: {
     subtitle: 'Piskent tumani investitsiya portali', title: 'Investitsiya obyektlari',
-    eyebrow: 'PISKENT INVEST AI / OBYEKTLAR', intro: 'Xaritadagi obyektlar — endi qulay foto-katalogda. Har bir obyekt uchun xaritada joylashuvini ko‘rishingiz mumkin.',
+    eyebrow: 'Пискент ГЕО АИ / OBYEKTLAR', intro: 'Xaritadagi obyektlar — endi qulay foto-katalogda. Har bir obyekt uchun xaritada joylashuvini ko‘rishingiz mumkin.',
     map: 'Xarita', home: 'Bosh sahifa', all: 'Barchasi', land: 'Yer maydonlari',
     building: 'Binolar', land_building: 'Yer va bino', search: 'Obyekt nomi yoki raqamini kiriting',
     found: 'ta obyekt', area: 'Yer maydoni', buildingArea: 'Bino maydoni', status: 'Holati',
@@ -26,7 +26,7 @@ const words = {
   },
   ru: {
     subtitle: 'Инвестиционный портал Пискентского района', title: 'Инвестиционные объекты',
-    eyebrow: 'PISKENT INVEST AI / ОБЪЕКТЫ', intro: 'Все объекты с карты — в удобном фотокаталоге. Откройте местоположение любого объекта одним нажатием.',
+    eyebrow: 'Пискент ГЕО АИ / ОБЪЕКТЫ', intro: 'Все объекты с карты — в удобном фотокаталоге. Откройте местоположение любого объекта одним нажатием.',
     map: 'Карта', home: 'Главная', all: 'Все объекты', land: 'Земельные участки',
     building: 'Здания', land_building: 'Земля и здание', search: 'Название или номер объекта',
     found: 'объектов', area: 'Площадь участка', buildingArea: 'Площадь здания', status: 'Статус',
@@ -41,7 +41,7 @@ const words = {
   },
   en: {
     subtitle: 'Piskent district investment portal', title: 'Investment properties',
-    eyebrow: 'PISKENT INVEST AI / PROPERTIES', intro: 'All mapped properties in one visual catalogue. Open any property directly on the map.',
+    eyebrow: 'Пискент ГЕО АИ / PROPERTIES', intro: 'All mapped properties in one visual catalogue. Open any property directly on the map.',
     map: 'Map', home: 'Home', all: 'All properties', land: 'Land plots',
     building: 'Buildings', land_building: 'Land and buildings', search: 'Search property name or ID',
     found: 'properties', area: 'Land area', buildingArea: 'Building area', status: 'Status',
@@ -56,7 +56,7 @@ const words = {
   },
   zh: {
     subtitle: '皮斯肯特区投资门户', title: '投资项目',
-    eyebrow: 'PISKENT INVEST AI / 投资项目', intro: '地图上的项目现在也可在图片目录中浏览。点击即可在地图上查看项目位置。',
+    eyebrow: 'Пискент ГЕО АИ / 投资项目', intro: '地图上的项目现在也可在图片目录中浏览。点击即可在地图上查看项目位置。',
     map: '地图', home: '首页', all: '全部项目', land: '土地',
     building: '建筑物', land_building: '土地与建筑', search: '搜索项目名称或编号',
     found: '个项目', area: '土地面积', buildingArea: '建筑面积', status: '状态',

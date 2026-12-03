@@ -350,7 +350,7 @@ export default function Home() {
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 bg-cyan-700 rounded-md border border-cyan-500/30 flex items-center justify-center font-bold text-white">P</div>
                 <div>
-                  <h1 className="font-bold text-sm tracking-wide text-white">Piskent Invest AI</h1>
+                  <h1 className="font-bold text-sm tracking-wide text-white">Пискент ГЕО АИ</h1>
                   <p className="text-[10px] text-slate-400 uppercase tracking-widest">
                     {lang === 'zh' ? '政府官方门户' : lang === 'ru' ? 'Государственный Портал' : lang === 'en' ? 'Official Portal' : 'Davlat Portali'}
                   </p>
@@ -407,7 +407,7 @@ export default function Home() {
               </button>
             )}
             <div className="text-[10px] md:text-[11px] text-slate-400 font-medium truncate max-w-[180px] sm:max-w-none">
-              {localLabels.portalInfo}
+              Пискент ГЕО АИ
             </div>
           </div>
 
@@ -454,10 +454,10 @@ export default function Home() {
                         {heroLabels.badge}
                       </div>
 
-                      <p className="mt-6 text-sm font-semibold tracking-[0.18em] text-slate-400">Piskent Invest AI</p>
                       <h1 className="mt-3 max-w-3xl text-3xl font-bold leading-[1.12] tracking-tight text-white sm:text-4xl lg:text-5xl xl:text-[3.5rem]">
-                        {heroLabels.title}
+                        Пискент ГЕО АИ
                       </h1>
+                      <p className="mt-3 text-sm font-semibold text-slate-300">{heroLabels.title}</p>
                       <p className="mt-5 max-w-xl text-sm leading-7 text-slate-400 sm:text-base">
                         {heroLabels.description}
                       </p>
@@ -494,7 +494,7 @@ export default function Home() {
                       <div className="hero-map-float relative z-10 w-full max-w-[760px] xl:max-w-[840px]">
                         <img
                           src="/hero/piskent-hero-map.png"
-                          alt="Piskent Invest AI 3D map"
+                          alt="Пискент ГЕО АИ 3D map"
                           className="h-auto max-h-[430px] w-full object-contain drop-shadow-[0_28px_42px_rgba(0,0,0,0.42)] sm:max-h-[500px] lg:max-h-[570px]"
                         />
                         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
@@ -524,7 +524,7 @@ export default function Home() {
                     ))}
                   </div>
                   <p className="mx-auto mt-6 max-w-3xl text-center text-[10px] leading-5 text-slate-500 sm:text-xs">
-                    Piskent Invest AI — Piskent tumani investitsiya obyektlari, yer maydonlari va binolari haqida ma’lumot beruvchi raqamli investitsiya portali.
+                    Пискент ГЕО АИ — Piskent tumani investitsiya obyektlari, yer maydonlari va binolari haqida ma’lumot beruvchi raqamli investitsiya portali.
                   </p>
                 </div>
               </section>
