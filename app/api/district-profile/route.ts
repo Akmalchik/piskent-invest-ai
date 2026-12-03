@@ -43,10 +43,6 @@ const ALLOWED_FIELDS = [
     'water_percent',
     'roads_percent',
     'description',
-    'description_uz',
-    'description_ru',
-    'description_en',
-    'description_zh',
     'mayor_name',
     'mayor_photo',
     'deputy_name',
@@ -91,8 +87,15 @@ export async function PATCH(request: Request) {
     }
 
     try {
+        const body = await request.json().catch(() => null);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+            return NextResponse.json({ error: 'Ожидается объект с полями паспорта.' }, { status: 400 });
+        }
+        const unknown = Object.keys(body).filter(key => !ALLOWED_FIELDS.includes(key));
+        if (unknown.length || !Object.keys(body).length) {
+            return NextResponse.json({ error: 'Передайте только поддерживаемые поля паспорта.' }, { status: 400 });
+        }
         const supabase = getSupabaseAdminClient();
-        const body = await request.json();
         const updateData = ALLOWED_FIELDS.reduce((acc: Record<string, unknown>, field) => {
             if (Object.prototype.hasOwnProperty.call(body || {}, field)) {
                 acc[field] = body[field];

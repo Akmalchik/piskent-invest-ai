@@ -34,3 +34,9 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+### Проверка админки без рабочей базы
+
+`node --test scripts/admin-flow.test.mjs` поднимает локальное приложение и тестовый HTTP-адаптер базы. Он проверяет вход, создание одной записи, редактирование, удаление, паспорт района и обработку пустой или недоступной базы. Настоящие ключи Supabase не используются.
+
+Для проверки формы в Chromium установите Chromium через Playwright и запустите `ADMIN_SMOKE_BROWSER=1 node --test scripts/admin-flow.test.mjs`. При использовании уже установленного браузера укажите `ADMIN_SMOKE_CHROMIUM=/path/to/chromium`.
