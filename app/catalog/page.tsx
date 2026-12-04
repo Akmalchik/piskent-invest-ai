@@ -5,7 +5,7 @@ import type { PlotRecord } from '@/lib/plotTypes';
 import { visibleMapPlot } from '@/lib/publicPlotVisibility';
 import { localizePlotName, localizePlotNameForSearch, localizePlotStatus, localizePlotIndustry } from '@/lib/plotLocalization';
 
-import { SITE_NAME, PUBLIC_LANGUAGES, publicUi, type SiteLanguage as Lang } from '@/lib/siteCopy';
+import { SITE_NAME, PUBLIC_LANGUAGES, publicUi } from '@/lib/siteCopy';
 import { usePublicLanguage } from '@/lib/usePublicLanguage';
 type Category = 'all' | 'land' | 'building' | 'land_building';
 
@@ -98,7 +98,6 @@ function getPhoto(plot: PlotRecord) {
 function Photo({ plot, missing }: { plot: PlotRecord; missing: string }) {
   const url = getPhoto(plot);
   const [broken, setBroken] = useState(false);
-  useEffect(() => setBroken(false), [url]);
   return (
     <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden bg-gradient-to-br from-[#101f35] via-[#0a1324] to-[#07101e]">
       {url && !broken ? (
@@ -165,7 +164,7 @@ export default function CatalogPage() {
       <header className="sticky top-0 z-30 border-b border-slate-700/60 bg-[#091120]/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
           <a href={`/${navSuffix}`} className="text-base font-extrabold tracking-tight">
-            {SITE_NAME}
+            <span>{SITE_NAME}</span>
             <span className="mt-0.5 block text-[10px] font-medium tracking-normal text-slate-400">{d.subtitle}</span>
           </a>
           <nav className="flex flex-wrap items-center gap-2" aria-label={publicUi[lang].navigation}>
@@ -224,7 +223,7 @@ export default function CatalogPage() {
                 const verifiedSource = typeof source === 'string' && /^https:\/\/(?:[a-z0-9-]+\.)?e-auksion\.uz(?:\/|$)/i.test(source);
                 return (
                   <article key={String(plot.id)} className="group flex overflow-hidden flex-col rounded-xl border border-slate-700/70 bg-[#0a1324] shadow-lg shadow-black/10 transition-all hover:border-cyan-700/70 hover:shadow-cyan-950/20">
-                    <Photo plot={{...plot, name: localizePlotName(plot.name, lang)}} missing={d.photoMissing} />
+                    <Photo key={getPhoto(plot) ?? 'no-photo'} plot={{...plot, name: localizePlotName(plot.name, lang)}} missing={d.photoMissing} />
                     <div className="flex flex-1 flex-col p-5">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <span className="rounded bg-cyan-950/70 border border-cyan-700/40 px-2 py-1 text-[10px] font-bold uppercase text-cyan-200">{d[kind]}</span>

@@ -1,10 +1,10 @@
 'use client'; // Код работает в браузере
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { PlotRecord, MapViewport } from '@/lib/plotTypes';
 import { translations } from './components/translations';
-import { SITE_NAME, PUBLIC_LANGUAGES, publicUi, readSiteLanguage, type SiteLanguage as Lang } from '@/lib/siteCopy';
+import { SITE_NAME, PUBLIC_LANGUAGES, publicUi, readSiteLanguage } from '@/lib/siteCopy';
 import { usePublicLanguage } from '@/lib/usePublicLanguage';
 
 // Загружаем карту динамически только в браузере
