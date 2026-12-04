@@ -4,15 +4,16 @@ import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { PlotRecord, MapViewport } from '@/lib/plotTypes';
 import { translations } from './components/translations';
+import { SITE_NAME, PUBLIC_LANGUAGES, publicUi, readSiteLanguage, type SiteLanguage as Lang } from '@/lib/siteCopy';
+import { usePublicLanguage } from '@/lib/usePublicLanguage';
 
 // Загружаем карту динамически только в браузере
 const MyInvestmentMap = dynamic(() => import('./components/MyInvestmentMap'), {
   ssr: false,
-  loading: () => <div className="w-full h-full bg-[#0b1329] flex items-center justify-center text-xs text-slate-400">Xarita yuklanmoqda...</div>
+  loading: () => <div role="status" className="w-full h-full bg-[#0b1329] flex items-center justify-center text-xs text-slate-400">{publicUi[typeof window === 'undefined' ? 'uz' : readSiteLanguage(window.location.search)].mapLoading}</div>
 });
 import AiConsultant from './components/AiConsultant';
 
-type Lang = 'uz' | 'ru' | 'en' | 'zh';
 type Tab = 'home' | 'ai' | 'map' | 'about';
 
 const VALID_TABS: Tab[] = ['home', 'ai', 'map', 'about'];
@@ -128,16 +129,8 @@ export default function Home() {
   const [selectedPlot, setSelectedPlot] = useState<PlotRecord | null>(null);
 
   const [mapViewport, setMapViewport] = useState<MapViewport>({ center: [40.9022, 69.3444], zoom: 13 });
-  const [lang, setLang] = useState<Lang>('uz');
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const requested = params.get('lang');
-    if (requested === 'uz' || requested === 'ru' || requested === 'en' || requested === 'zh') {
-      setLang(requested);
-    }
-    const tab = getTabFromLocation();
-    if (tab !== 'home') setActiveTab(tab);
-  }, []);
+  const [lang, setLang] = usePublicLanguage();
+  const ui = publicUi[lang];
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -201,7 +194,7 @@ export default function Home() {
   // Дополнительные служебные переводы для каркаса, которых может не быть в translations.ts
   const localLabels = {
     uz: {
-      portalInfo: "📍 Piskent tuman investitsiya portali",
+
 
 	      mapTab: "🗺️ Investitsiya xaritasi",
 	      aiTab: "🤖 AI Maslahatchi",
@@ -210,7 +203,7 @@ export default function Home() {
 	      ta: "TA"
 	    },
     ru: {
-      portalInfo: "📍 Инвестиционный портал Пискентского района",
+
 
 	      mapTab: "🗺️ Инвестиционная карта",
 	      aiTab: "🤖 AI Консультант",
@@ -219,7 +212,7 @@ export default function Home() {
 	      ta: "ЕД"
 	    },
     en: {
-      portalInfo: "📍 Piskent District Investment Portal",
+
 
 	      mapTab: "🗺️ Investment Map",
 	      aiTab: "🤖 AI Consultant",
@@ -228,7 +221,7 @@ export default function Home() {
 	      ta: "LOTS"
 	    },
     zh: {
-      portalInfo: "📍 皮斯肯特地区投资门户网站",
+
 
 	      mapTab: "🗺️ 投资地图",
 	      aiTab: "🤖 AI 投资顾问",
@@ -237,7 +230,7 @@ export default function Home() {
 	      ta: "个"
 	    }
   }[lang] || {
-    portalInfo: "📍 Piskent tuman investitsiya portali",
+
 
 	    mapTab: "🗺️ Investitsiya xaritasi",
 	    aiTab: "🤖 AI Maslahatchi",
@@ -350,16 +343,16 @@ export default function Home() {
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 bg-cyan-700 rounded-md border border-cyan-500/30 flex items-center justify-center font-bold text-white">P</div>
                 <div>
-                  <h1 className="font-bold text-sm tracking-wide text-white">Пискент ГЕО АИ</h1>
+                  <h1 className="font-bold text-sm tracking-wide text-white">{SITE_NAME}</h1>
                   <p className="text-[10px] text-slate-400 uppercase tracking-widest">
                     {lang === 'zh' ? '政府官方门户' : lang === 'ru' ? 'Государственный Портал' : lang === 'en' ? 'Official Portal' : 'Davlat Portali'}
                   </p>
                 </div>
               </div>
-              <button onClick={() => setIsMobileMenuOpen(false)} className="md:hidden text-slate-400 hover:text-white text-lg">✕</button>
+              <button aria-label={ui.closeMenu} onClick={() => setIsMobileMenuOpen(false)} className="md:hidden text-slate-400 hover:text-white text-lg">✕</button>
             </div>
 
-            <nav className="p-4 space-y-1">
+            <nav aria-label={ui.navigation} className="p-4 space-y-1">
               <button onClick={() => handleTabChange('home')} className="w-full flex items-center gap-3 px-4 py-3 rounded-lg border border-transparent text-xs font-semibold text-slate-400 transition-colors hover:bg-slate-800/50 hover:text-slate-200">
                 <span className="h-2 w-2 rounded-sm border border-current" />
                 {heroLabels.homeTab}
@@ -402,12 +395,12 @@ export default function Home() {
         <header className="h-14 w-full bg-[#091120]/95 backdrop-blur border-b border-slate-700/60 flex items-center justify-between px-4 md:px-6 z-20">
           <div className="flex items-center gap-3">
             {activeTab !== 'home' && (
-              <button onClick={() => setIsMobileMenuOpen(true)} className="md:hidden p-2 bg-slate-800/70 rounded-lg text-white border border-slate-700 text-sm">
+              <button aria-label={ui.openMenu} onClick={() => setIsMobileMenuOpen(true)} className="md:hidden p-2 bg-slate-800/70 rounded-lg text-white border border-slate-700 text-sm">
                 ☰
               </button>
             )}
             <div className="text-[10px] md:text-[11px] text-slate-400 font-medium truncate max-w-[180px] sm:max-w-none">
-              Пискент ГЕО АИ
+              {SITE_NAME}
             </div>
           </div>
 
@@ -430,8 +423,8 @@ export default function Home() {
 
           {/* Переключатель языков */}
           <div className="flex items-center gap-1 bg-[#050a14] p-0.5 rounded-lg border border-slate-700/70">
-            {(['uz', 'ru', 'en', 'zh'] as const).map((l) => (
-              <button key={l} onClick={() => setLang(l)} className={`px-2 py-0.5 rounded-md md:px-2.5 md:py-1 text-[9px] md:text-[10px] font-bold uppercase transition-colors ${lang === l ? 'bg-cyan-800 text-cyan-50' : 'text-slate-400 hover:text-slate-200'}`}>{l}</button>
+            {PUBLIC_LANGUAGES.map((l) => (
+              <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)} className={`px-2 py-0.5 rounded-md md:px-2.5 md:py-1 text-[9px] md:text-[10px] font-bold uppercase transition-colors ${lang === l ? 'bg-cyan-800 text-cyan-50' : 'text-slate-400 hover:text-slate-200'}`}>{l}</button>
             ))}
           </div>
         </header>
@@ -455,7 +448,7 @@ export default function Home() {
                       </div>
 
                       <h1 className="mt-3 max-w-3xl text-3xl font-bold leading-[1.12] tracking-tight text-white sm:text-4xl lg:text-5xl xl:text-[3.5rem]">
-                        Пискент ГЕО АИ
+                        {SITE_NAME}
                       </h1>
                       <p className="mt-3 text-sm font-semibold text-slate-300">{heroLabels.title}</p>
                       <p className="mt-5 max-w-xl text-sm leading-7 text-slate-400 sm:text-base">
@@ -494,7 +487,7 @@ export default function Home() {
                       <div className="hero-map-float relative z-10 w-full max-w-[760px] xl:max-w-[840px]">
                         <img
                           src="/hero/piskent-hero-map.png"
-                          alt="Пискент ГЕО АИ 3D map"
+                          alt={ui.heroMap}
                           className="h-auto max-h-[430px] w-full object-contain drop-shadow-[0_28px_42px_rgba(0,0,0,0.42)] sm:max-h-[500px] lg:max-h-[570px]"
                         />
                         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
@@ -524,7 +517,7 @@ export default function Home() {
                     ))}
                   </div>
                   <p className="mx-auto mt-6 max-w-3xl text-center text-[10px] leading-5 text-slate-500 sm:text-xs">
-                    Пискент ГЕО АИ — Piskent tumani investitsiya obyektlari, yer maydonlari va binolari haqida ma’lumot beruvchi raqamli investitsiya portali.
+                    {SITE_NAME} · {ui.footer}
                   </p>
                 </div>
               </section>

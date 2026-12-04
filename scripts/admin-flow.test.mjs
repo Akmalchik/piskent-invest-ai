@@ -192,3 +192,48 @@ test('admin login, single-record create, edit, delete and empty/unavailable read
         await page.getByPlaceholder('Секретный код доступа').waitFor();
     }
 });
+
+test('public pages preserve their language and use one Latin brand', {
+    timeout: 150000,
+    skip: !process.env.ADMIN_SMOKE_BROWSER && !process.env.ADMIN_SMOKE_CHROMIUM,
+}, async t => {
+    const { origin, cleanup } = await startTest();
+    t.after(cleanup);
+    const browser = await chromium.launch({ executablePath: process.env.ADMIN_SMOKE_CHROMIUM, args: ['--no-sandbox'] });
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.route('https://**/*', route => route.abort());
+    const brand = 'Piskent Geo AI';
+    const phrases = {
+        uz: ['Investitsiya imkoniyatlari bir joyda', 'Piskent tumanining 3D xaritasi', 'Investitsiya obyektlari', 'Piskentning sanoat salohiyati', 'Ma’lumotlar bazasi vaqtincha ishlamayapti. Zaxira ma’lumotlar ko‘rsatilmoqda.'],
+        ru: ['Инвестиционные возможности в одном месте', 'Трёхмерная карта Пискентского района', 'Инвестиционные объекты', 'Промышленный потенциал Пискента', 'База временно недоступна. Показаны резервные данные.'],
+        en: ['Investment opportunities in one place', '3D map of Piskent district', 'Investment properties', 'Industrial potential of Piskent', 'The database is temporarily unavailable. Backup data is shown.'],
+        zh: ['投资机会一站式平台', '皮斯肯特区三维地图', '投资项目', '皮斯肯特工业发展潜力', '数据库暂时不可用，当前显示备用数据。'],
+    };
+    try {
+        for (const [lang, [tagline, imageAlt, catalog, industry, fallback]] of Object.entries(phrases)) {
+            databaseDown = false;
+            await page.goto(origin + '/');
+            await page.getByRole('button', { name: lang, exact: true }).click();
+            assert.equal(new URL(page.url()).searchParams.get('lang'), lang);
+            await page.getByText(tagline, { exact: true }).waitFor();
+            assert.equal(await page.title(), brand);
+            assert.equal(await page.locator('html').getAttribute('lang'), lang);
+            await page.getByRole('heading', { name: brand, exact: true, level: 1 }).waitFor();
+            await page.getByAltText(imageAlt).waitFor();
+            await page.reload();
+            await page.getByText(tagline, { exact: true }).waitFor();
+            await page.goto(origin + '/catalog?lang=' + lang);
+            await page.getByRole('heading', { name: catalog, exact: true, level: 1 }).waitFor();
+            await page.locator('header').getByText(brand, { exact: true }).waitFor();
+            await page.goto(origin + '/industry?lang=' + lang);
+            await page.getByRole('heading', { name: industry, exact: true, level: 1 }).waitFor();
+            await page.locator('header').getByText(brand, { exact: true }).waitFor();
+            databaseDown = true;
+            await page.goto(origin + '/?tab=map&lang=' + lang);
+            await page.getByText(fallback, { exact: true }).waitFor();
+        }
+    } finally {
+        databaseDown = false;
+    }
+});

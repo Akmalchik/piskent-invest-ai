@@ -1,5 +1,7 @@
 'use client';
 
+import { SITE_NAME } from '@/lib/siteCopy';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { PlotRecord } from '@/lib/plotTypes';
@@ -86,7 +88,7 @@ export default function PlotsAuditPage() {
     <div className="mx-auto max-w-7xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">Пискент ГЕО АИ · Admin</div>
+          <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">{SITE_NAME} · Admin</div>
           <h1 className="mt-1 text-2xl font-bold">Аудит инвестиционных объектов</h1>
           <p className="mt-1 text-sm text-slate-600">Только чтение. Этот экран не изменяет и не удаляет строки Supabase.</p>
         </div>

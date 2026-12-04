@@ -5,13 +5,14 @@ import type { PlotRecord } from '@/lib/plotTypes';
 import { visibleMapPlot } from '@/lib/publicPlotVisibility';
 import { localizePlotName, localizePlotNameForSearch, localizePlotStatus, localizePlotIndustry } from '@/lib/plotLocalization';
 
-type Lang = 'uz' | 'ru' | 'en' | 'zh';
+import { SITE_NAME, PUBLIC_LANGUAGES, publicUi, type SiteLanguage as Lang } from '@/lib/siteCopy';
+import { usePublicLanguage } from '@/lib/usePublicLanguage';
 type Category = 'all' | 'land' | 'building' | 'land_building';
 
 const words = {
   uz: {
     subtitle: 'Piskent tumani investitsiya portali', title: 'Investitsiya obyektlari',
-    eyebrow: 'Пискент ГЕО АИ / OBYEKTLAR', intro: 'Xaritadagi obyektlar — endi qulay foto-katalogda. Har bir obyekt uchun xaritada joylashuvini ko‘rishingiz mumkin.',
+    eyebrow: `${SITE_NAME} / OBYEKTLAR`, intro: 'Xaritadagi obyektlar — endi qulay foto-katalogda. Har bir obyekt uchun xaritada joylashuvini ko‘rishingiz mumkin.',
     map: 'Xarita', home: 'Bosh sahifa', all: 'Barchasi', land: 'Yer maydonlari',
     building: 'Binolar', land_building: 'Yer va bino', search: 'Obyekt nomi yoki raqamini kiriting',
     found: 'ta obyekt', area: 'Yer maydoni', buildingArea: 'Bino maydoni', status: 'Holati',
@@ -26,7 +27,7 @@ const words = {
   },
   ru: {
     subtitle: 'Инвестиционный портал Пискентского района', title: 'Инвестиционные объекты',
-    eyebrow: 'Пискент ГЕО АИ / ОБЪЕКТЫ', intro: 'Все объекты с карты — в удобном фотокаталоге. Откройте местоположение любого объекта одним нажатием.',
+    eyebrow: `${SITE_NAME} / ОБЪЕКТЫ`, intro: 'Все объекты с карты — в удобном фотокаталоге. Откройте местоположение любого объекта одним нажатием.',
     map: 'Карта', home: 'Главная', all: 'Все объекты', land: 'Земельные участки',
     building: 'Здания', land_building: 'Земля и здание', search: 'Название или номер объекта',
     found: 'объектов', area: 'Площадь участка', buildingArea: 'Площадь здания', status: 'Статус',
@@ -41,7 +42,7 @@ const words = {
   },
   en: {
     subtitle: 'Piskent district investment portal', title: 'Investment properties',
-    eyebrow: 'Пискент ГЕО АИ / PROPERTIES', intro: 'All mapped properties in one visual catalogue. Open any property directly on the map.',
+    eyebrow: `${SITE_NAME} / PROPERTIES`, intro: 'All mapped properties in one visual catalogue. Open any property directly on the map.',
     map: 'Map', home: 'Home', all: 'All properties', land: 'Land plots',
     building: 'Buildings', land_building: 'Land and buildings', search: 'Search property name or ID',
     found: 'properties', area: 'Land area', buildingArea: 'Building area', status: 'Status',
@@ -56,7 +57,7 @@ const words = {
   },
   zh: {
     subtitle: '皮斯肯特区投资门户', title: '投资项目',
-    eyebrow: 'Пискент ГЕО АИ / 投资项目', intro: '地图上的项目现在也可在图片目录中浏览。点击即可在地图上查看项目位置。',
+    eyebrow: `${SITE_NAME} / 投资项目`, intro: '地图上的项目现在也可在图片目录中浏览。点击即可在地图上查看项目位置。',
     map: '地图', home: '首页', all: '全部项目', land: '土地',
     building: '建筑物', land_building: '土地与建筑', search: '搜索项目名称或编号',
     found: '个项目', area: '土地面积', buildingArea: '建筑面积', status: '状态',
@@ -70,12 +71,6 @@ const words = {
     verification: '信息待核实'
   }
 } as const;
-
-function readLang(): Lang {
-  if (typeof window === 'undefined') return 'uz';
-  const language = new URLSearchParams(window.location.search).get('lang');
-  return language === 'ru' || language === 'en' || language === 'zh' ? language : 'uz';
-}
 
 function categoryOf(plot: PlotRecord): Exclude<Category, 'all'> {
   const type = plot.property_type || plot.propertyType;
@@ -124,7 +119,7 @@ function Photo({ plot, missing }: { plot: PlotRecord; missing: string }) {
 }
 
 export default function CatalogPage() {
-  const [lang, setLang] = useState<Lang>('uz');
+  const [lang, setLang] = usePublicLanguage();
   const [items, setItems] = useState<PlotRecord[]>([]);
   const [category, setCategory] = useState<Category>('all');
   const [query, setQuery] = useState('');
@@ -132,7 +127,6 @@ export default function CatalogPage() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState(false);
 
-  useEffect(() => { setLang(readLang()); }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -171,20 +165,17 @@ export default function CatalogPage() {
       <header className="sticky top-0 z-30 border-b border-slate-700/60 bg-[#091120]/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
           <a href={`/${navSuffix}`} className="text-base font-extrabold tracking-tight">
-            PISKENT <span className="text-cyan-400">INVEST AI</span>
+            {SITE_NAME}
             <span className="mt-0.5 block text-[10px] font-medium tracking-normal text-slate-400">{d.subtitle}</span>
           </a>
-          <nav className="flex flex-wrap items-center gap-2" aria-label="Primary">
+          <nav className="flex flex-wrap items-center gap-2" aria-label={publicUi[lang].navigation}>
             <a href={`/${navSuffix}`} className="rounded-lg px-3 py-2 text-xs font-semibold hover:bg-slate-800/60 hover:text-cyan-200">{d.home}</a>
             <a href={`/?tab=map&lang=${lang}`} className="rounded-lg px-3 py-2 text-xs font-semibold hover:bg-slate-800/60 hover:text-cyan-200">{d.map}</a>
-            <div className="ml-1 flex rounded-lg border border-slate-700 bg-[#050a14] p-0.5" aria-label="Language">
-              {(['uz','ru','en','zh'] as Lang[]).map(language => (
+            <div className="ml-1 flex rounded-lg border border-slate-700 bg-[#050a14] p-0.5" role="group" aria-label={publicUi[lang].language}>
+              {PUBLIC_LANGUAGES.map(language => (
                 <button type="button" key={language}
                   aria-pressed={lang === language}
-                  onClick={() => {
-                    setLang(language);
-                    window.history.replaceState(null, '', `/catalog?lang=${language}`);
-                  }}
+                  onClick={() => setLang(language)}
                   className={`rounded-md px-2 py-1.5 text-[10px] font-bold uppercase ${lang === language ? 'bg-cyan-800 text-cyan-50' : 'text-slate-400 hover:text-slate-200'}`}>{language}</button>
               ))}
             </div>

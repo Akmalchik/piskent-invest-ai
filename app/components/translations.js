@@ -1,4 +1,4 @@
-// Наш мультиязычный словарь для Piskent Invest AI
+// Наш мультиязычный словарь для Piskent Geo AI
 export const translations = {
     uz: {
         aiTitle: "AI Investitsiya Maslahatchisi",

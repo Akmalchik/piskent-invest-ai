@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { SITE_NAME } from "@/lib/siteCopy";
 // Подключаем стандартные стили для правильного отображения карты Leaflet
 import 'leaflet/dist/leaflet.css';
 
 const siteUrl = "https://www.piskentinvest.uz";
-const title = "Пискент ГЕО АИ";
+const title = SITE_NAME;
 const description = "Piskent tumanidagi investitsiya obyektlari, yer maydonlari, binolar va infratuzilma imkoniyatlarini xarita va sun’iy intellekt yordamida ko‘rsatib beruvchi raqamli portal.";
 
 export const metadata: Metadata = {
@@ -12,8 +13,7 @@ export const metadata: Metadata = {
   title,
   description,
   keywords: [
-    "Пискент ГЕО АИ",
-    "Piskent Invest AI",
+    SITE_NAME,
     "Piskent invest",
     "Piskent investitsiya",
     "Piskent tumani",

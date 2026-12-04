@@ -5,6 +5,7 @@ import { MapContainer, TileLayer, LayerGroup, CircleMarker, Marker, Popup, useMa
 import PlotCard from './PlotCard';
 import { localizePlotStatus, type PublicLang } from '@/lib/plotLocalization';
 import type { PlotRecord, MapViewport } from '@/lib/plotTypes';
+import { publicUi } from '@/lib/siteCopy';
 import { plotCenter as getPlotCenter, visibleMapPlot } from '@/lib/publicPlotVisibility';
 import L from 'leaflet';
 import { useSearchParams } from 'next/navigation';
@@ -55,14 +56,14 @@ function MapZoomObserver({ onZoomChange }: { onZoomChange: (zoom: number) => voi
 }
 
 // At district overview, multiple nearby banks are represented by one marker.
-function BankClusterMarker({ center, count }: { center: [number, number]; count: number }) {
+function BankClusterMarker({ center, count, label }: { center: [number, number]; count: number; label: string }) {
     const map = useMap();
     return (
         <Marker
             position={center}
             icon={L.divIcon({
                 className: 'poi-map-icon',
-                html: `<div class="poi-cluster" aria-label="${count} banks"><span>🏦</span><b>${count}</b></div>`,
+                html: `<div class="poi-cluster" aria-label="${label}: ${count}"><span>🏦</span><b>${count}</b></div>`,
                 iconSize: [34, 34],
                 iconAnchor: [17, 17],
             })}
@@ -146,7 +147,8 @@ export default function MyInvestmentMap({
     const [isMobilePanelVisible, setIsMobilePanelVisible] = useState(false);
     const [publicPlots, setPublicPlots] = useState<PlotRecord[]>([]);
     const plots = isAdminMode ? (adminPlots ?? EMPTY_PLOTS) : publicPlots;
-    const [dataNotice, setDataNotice] = useState<string | null>(null);
+    const [dataNotice, setDataNotice] = useState<'fallback' | 'unavailable' | null>(null);
+    const ui = publicUi[lang as PublicLang] ?? publicUi.uz;
     const [selectedIndustry, setSelectedIndustry] = useState<string | null>(null);
     const [propertyTypeFilter, setPropertyTypeFilter] = useState('all');
     const [showBanks, setShowBanks] = useState(true);
@@ -170,7 +172,7 @@ export default function MyInvestmentMap({
                     setPublicPlots(data.map(withPlotImage));
                     setDataNotice(
                         response.headers.get('X-Data-Source') === 'local-fallback'
-                            ? 'База временно недоступна. Показаны резервные данные.'
+                            ? 'fallback'
                             : null
                     );
                 }
@@ -185,11 +187,11 @@ export default function MyInvestmentMap({
 
                     if (!isCancelled) {
                         setPublicPlots(fallbackData.map(withPlotImage));
-                        setDataNotice('База временно недоступна. Показаны резервные данные.');
+                        setDataNotice('fallback');
                     }
                 } catch (fallbackError) {
                     console.error('Ошибка резервных данных:', fallbackError);
-                    if (!isCancelled) setDataNotice('Не удалось загрузить объекты карты.');
+                    if (!isCancelled) setDataNotice('unavailable');
                 }
             }
         }
@@ -304,7 +306,7 @@ export default function MyInvestmentMap({
         <div className="w-full h-full relative">
             {dataNotice && (
                 <div className="absolute left-1/2 top-3 z-[1200] max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg border border-amber-500/40 bg-amber-950/95 px-3 py-2 text-center text-xs text-amber-100 shadow-lg">
-                    {dataNotice}
+                    {ui[dataNotice]}
                 </div>
             )}
 
@@ -351,6 +353,7 @@ export default function MyInvestmentMap({
                     <BankClusterMarker
                         center={[40.89768, 69.35206]}
                         count={places.filter(place => place.category === 'bank').length}
+                        label={poiText.banks}
                     />
                 )}
                 {!isAdminMode && places.filter(place =>
@@ -364,7 +367,7 @@ export default function MyInvestmentMap({
                         icon={L.divIcon({
                             className: 'poi-map-icon',
                             html: place.category === 'bank'
-                                ? `<div class="poi-pin poi-pin-bank ${mapZoom >= 17 ? '' : 'poi-pin-compact'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18L12 4 3 10Z"/><path d="M5 10v9m5-9v9m4-9v9m5-9v9M3 20h18"/></svg>${mapZoom >= 17 ? '<span>BANK</span>' : ''}</div>`
+                                ? `<div class="poi-pin poi-pin-bank ${mapZoom >= 17 ? '' : 'poi-pin-compact'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18L12 4 3 10Z"/><path d="M5 10v9m5-9v9m4-9v9m5-9v9M3 20h18"/></svg>${mapZoom >= 17 ? `<span>${ui.bank}</span>` : ''}</div>`
                                 : `<div class="poi-pin poi-pin-government ${mapZoom >= 17 ? '' : 'poi-pin-compact'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 21v-4h4v4"/></svg></div>`,
                             iconSize: mapZoom >= 17 ? (place.category === 'bank' ? [48, 48] : [40, 42]) : [26, 28],
                             iconAnchor: mapZoom >= 17 ? (place.category === 'bank' ? [24, 46] : [20, 40]) : [13, 26],
@@ -415,7 +418,7 @@ export default function MyInvestmentMap({
             </MapContainer>
 
             {/* Custom basemap selector, independent from filter panel and Leaflet controls. */}
-            <div className="absolute left-3 top-3 z-[1000] flex overflow-hidden rounded-xl border border-slate-200 bg-white/95 p-1 shadow-lg backdrop-blur md:left-4 md:top-4" role="group" aria-label="Map style">
+            <div className="absolute left-3 top-3 z-[1000] flex overflow-hidden rounded-xl border border-slate-200 bg-white/95 p-1 shadow-lg backdrop-blur md:left-4 md:top-4" role="group" aria-label={ui.mapStyle}>
                 {([
                     { value: 'light', label: ({ uz: 'Xarita', ru: 'Карта', en: 'Map', zh: '地图' })[lang as 'uz' | 'ru' | 'en' | 'zh'] || 'Xarita' },
                     { value: 'satellite', label: ({ uz: 'Sun’iy yo‘ldosh', ru: 'Спутник', en: 'Satellite', zh: '卫星' })[lang as 'uz' | 'ru' | 'en' | 'zh'] || 'Sun’iy yo‘ldosh' },

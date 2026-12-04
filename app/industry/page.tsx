@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { SITE_NAME, PUBLIC_LANGUAGES, publicUi, type SiteLanguage as Lang } from '@/lib/siteCopy';
+import { usePublicLanguage } from '@/lib/usePublicLanguage';
 
-type Lang = 'uz' | 'ru' | 'en' | 'zh';
 type LocaleText = Record<Lang,string>;
 const tx = (uz:string,ru:string,en:string,zh:string):LocaleText=>({uz,ru,en,zh});
 const officialSources = {
@@ -15,10 +15,10 @@ const officialSources = {
   zhongtianExternal:'https://www.uzdaily.uz/ru/v-uzbekistane-realizovan-proekt-po-proizvodstvu-pigmentnykh-krasok-stoimostiu-28-mln/'
 };
 const copy={
-  uz:{overline:'Пискент ГЕО АИ / SANOAT',title:'Piskentning sanoat salohiyati',lead:'Haqiqiy ishlab chiqarish korxonalari, xorijiy investitsiyalar va hududning rivojlanish loyihalari. Har bir ma’lumot manbasi bilan berilgan.',back:'Bosh sahifa',map:'Investitsiya xaritasi',companies:'Korxonalar va ishlab chiqarish',numbers:'Rasmiy statistik ma’lumotlar',companyCount:'Korxona va tashkilotlar',small:'Kichik biznes subyektlari',foreign:'Xorijiy kapital ishtirokida',dated:'2025-yil yanvar–mart holati, 2025-yil 16-aprelda e’lon qilingan',sector:'Yo‘nalish',verified:'Manbada faoliyati qayd etilgan',details:'Manbani ochish',planned:'Rejalashtirilgan loyihalar',plannedCaption:'Taqdim etilgan loyihalar — foydalanishga topshirilgan korxonalar emas.',disclaimer:'Eslatma: ma’lumotlar faqat keltirilgan manbalar e’lon qilingan davrga tegishli. Rejadagi quvvat va ish o‘rinlari amaldagi natija sifatida ko‘rsatilmaydi. Suratlar korxonaga tegishli ekanligi tasdiqlanmagani uchun umumiy rasmlar qo‘shilmadi.',profile:'Iqtisodiy profil',source:'Statistika manbasi',noInvestment:'Bu bo‘lim sotuvga qo‘yilgan obyektlar ro‘yxati emas.'},
-  ru:{overline:'Пискент ГЕО АИ / ПРОМЫШЛЕННОСТЬ',title:'Промышленный потенциал Пискента',lead:'Реальные предприятия, иностранные инвестиции и проекты развития района. Все опубликованные сведения сопровождаются ссылками на источники.',back:'Главная',map:'Инвестиционная карта',companies:'Предприятия и производство',numbers:'Официальная статистика',companyCount:'Предприятий и организаций',small:'Субъектов малого бизнеса',foreign:'С иностранным капиталом',dated:'Январь–март 2025 года, опубликовано 16 апреля 2025 года',sector:'Отрасль',verified:'Деятельность отражена в источнике',details:'Открыть источник',planned:'Проекты развития',plannedCaption:'Представленные проекты не следует считать уже введёнными в эксплуатацию.',disclaimer:'Примечание: сведения относятся к датам публикации указанных источников. Плановые мощности и рабочие места не выдаются за достигнутые результаты. Изображения предприятий без подтверждённого происхождения не добавлены.',profile:'Экономический профиль',source:'Источник статистики',noInvestment:'Этот раздел не является перечнем предприятий, предлагаемых к продаже.'},
-  en:{overline:'Пискент ГЕО АИ / INDUSTRY',title:'Industrial potential of Piskent',lead:'Real companies, foreign investment and district development projects, with a source for every published claim.',back:'Home',map:'Investment map',companies:'Companies and production',numbers:'Official statistics',companyCount:'Enterprises and organisations',small:'Small businesses',foreign:'With foreign capital',dated:'January–March 2025; published 16 April 2025',sector:'Sector',verified:'Operations reported by the source',details:'View source',planned:'Development projects',plannedCaption:'Announced projects are not presented as operational facilities.',disclaimer:'Note: facts reflect the publication dates of the cited sources. Planned capacity and employment are not presented as achieved results. Unverified factory photographs have not been used.',profile:'Economic profile',source:'Statistics source',noInvestment:'This section is not a listing of companies for sale.'},
-  zh:{overline:'Пискент ГЕО АИ / 工业',title:'皮斯肯特工业发展潜力',lead:'了解本区的实际企业、外商投资及发展项目。每项信息均附有公开来源。',back:'首页',map:'投资地图',companies:'企业与生产',numbers:'官方统计数据',companyCount:'企业和机构',small:'小型企业',foreign:'外资参与企业',dated:'2025年1月至3月，2025年4月16日发布',sector:'行业',verified:'来源报道其经营活动',details:'查看来源',planned:'发展规划项目',plannedCaption:'已公布的规划项目不代表已投入运营。',disclaimer:'注：信息仅反映所引来源发布时的情况。规划产能及就业岗位不等于已实现成果。由于无法核实照片来源，本页面未使用企业照片。',profile:'经济概况',source:'统计数据来源',noInvestment:'本页面并非出售企业的清单。'}
+  uz:{overline:`${SITE_NAME} / SANOAT`,title:'Piskentning sanoat salohiyati',lead:'Haqiqiy ishlab chiqarish korxonalari, xorijiy investitsiyalar va hududning rivojlanish loyihalari. Har bir ma’lumot manbasi bilan berilgan.',back:'Bosh sahifa',map:'Investitsiya xaritasi',companies:'Korxonalar va ishlab chiqarish',numbers:'Rasmiy statistik ma’lumotlar',companyCount:'Korxona va tashkilotlar',small:'Kichik biznes subyektlari',foreign:'Xorijiy kapital ishtirokida',dated:'2025-yil yanvar–mart holati, 2025-yil 16-aprelda e’lon qilingan',sector:'Yo‘nalish',verified:'Manbada faoliyati qayd etilgan',details:'Manbani ochish',planned:'Rejalashtirilgan loyihalar',plannedCaption:'Taqdim etilgan loyihalar — foydalanishga topshirilgan korxonalar emas.',disclaimer:'Eslatma: ma’lumotlar faqat keltirilgan manbalar e’lon qilingan davrga tegishli. Rejadagi quvvat va ish o‘rinlari amaldagi natija sifatida ko‘rsatilmaydi. Suratlar korxonaga tegishli ekanligi tasdiqlanmagani uchun umumiy rasmlar qo‘shilmadi.',profile:'Iqtisodiy profil',source:'Statistika manbasi',noInvestment:'Bu bo‘lim sotuvga qo‘yilgan obyektlar ro‘yxati emas.'},
+  ru:{overline:`${SITE_NAME} / ПРОМЫШЛЕННОСТЬ`,title:'Промышленный потенциал Пискента',lead:'Реальные предприятия, иностранные инвестиции и проекты развития района. Все опубликованные сведения сопровождаются ссылками на источники.',back:'Главная',map:'Инвестиционная карта',companies:'Предприятия и производство',numbers:'Официальная статистика',companyCount:'Предприятий и организаций',small:'Субъектов малого бизнеса',foreign:'С иностранным капиталом',dated:'Январь–март 2025 года, опубликовано 16 апреля 2025 года',sector:'Отрасль',verified:'Деятельность отражена в источнике',details:'Открыть источник',planned:'Проекты развития',plannedCaption:'Представленные проекты не следует считать уже введёнными в эксплуатацию.',disclaimer:'Примечание: сведения относятся к датам публикации указанных источников. Плановые мощности и рабочие места не выдаются за достигнутые результаты. Изображения предприятий без подтверждённого происхождения не добавлены.',profile:'Экономический профиль',source:'Источник статистики',noInvestment:'Этот раздел не является перечнем предприятий, предлагаемых к продаже.'},
+  en:{overline:`${SITE_NAME} / INDUSTRY`,title:'Industrial potential of Piskent',lead:'Real companies, foreign investment and district development projects, with a source for every published claim.',back:'Home',map:'Investment map',companies:'Companies and production',numbers:'Official statistics',companyCount:'Enterprises and organisations',small:'Small businesses',foreign:'With foreign capital',dated:'January–March 2025; published 16 April 2025',sector:'Sector',verified:'Operations reported by the source',details:'View source',planned:'Development projects',plannedCaption:'Announced projects are not presented as operational facilities.',disclaimer:'Note: facts reflect the publication dates of the cited sources. Planned capacity and employment are not presented as achieved results. Unverified factory photographs have not been used.',profile:'Economic profile',source:'Statistics source',noInvestment:'This section is not a listing of companies for sale.'},
+  zh:{overline:`${SITE_NAME} / 工业`,title:'皮斯肯特工业发展潜力',lead:'了解本区的实际企业、外商投资及发展项目。每项信息均附有公开来源。',back:'首页',map:'投资地图',companies:'企业与生产',numbers:'官方统计数据',companyCount:'企业和机构',small:'小型企业',foreign:'外资参与企业',dated:'2025年1月至3月，2025年4月16日发布',sector:'行业',verified:'来源报道其经营活动',details:'查看来源',planned:'发展规划项目',plannedCaption:'已公布的规划项目不代表已投入运营。',disclaimer:'注：信息仅反映所引来源发布时的情况。规划产能及就业岗位不等于已实现成果。由于无法核实照片来源，本页面未使用企业照片。',profile:'经济概况',source:'统计数据来源',noInvestment:'本页面并非出售企业的清单。'}
 } as const;
 
 const companies=[
@@ -45,21 +45,17 @@ const project={
 };
 
 export default function IndustryPage(){
-  const [lang,setLang]=useState<Lang>('uz');
-  useEffect(()=>{
-    const v=new URLSearchParams(window.location.search).get('lang');
-    if(v==='uz'||v==='ru'||v==='en'||v==='zh')setLang(v);
-  },[]);
+  const [lang,setLang]=usePublicLanguage();
   const t=copy[lang];
   return <main className="min-h-screen bg-[#050a14] text-slate-100">
     <header className="sticky top-0 z-40 border-b border-slate-700/60 bg-[#091120]/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
-        <a href={`/?lang=${lang}`} className="text-base font-black tracking-tight">PISKENT <span className="text-cyan-400">INVEST AI</span></a>
-        <nav className="flex flex-wrap items-center gap-2">
+        <a href={`/?lang=${lang}`} className="text-base font-black tracking-tight">{SITE_NAME}</a>
+        <nav aria-label={publicUi[lang].navigation} className="flex flex-wrap items-center gap-2">
           <a href={`/?lang=${lang}`} className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">{t.back}</a>
           <a href={`/?tab=map&lang=${lang}`} className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">{t.map}</a>
-          <div className="flex rounded-lg border border-slate-700 bg-[#050a14] p-1">
-            {(['uz','ru','en','zh'] as Lang[]).map(l=><button key={l} aria-pressed={lang===l} onClick={()=>{setLang(l);window.history.replaceState(null,'',`/industry?lang=${l}`);}} className={`rounded px-2.5 py-1.5 text-[11px] font-bold uppercase ${lang===l?'bg-cyan-800 text-white':'text-slate-400 hover:text-white'}`}>{l}</button>)}
+          <div role="group" aria-label={publicUi[lang].language} className="flex rounded-lg border border-slate-700 bg-[#050a14] p-1">
+            {PUBLIC_LANGUAGES.map(l=><button key={l} aria-pressed={lang===l} onClick={()=>setLang(l)} className={`rounded px-2.5 py-1.5 text-[11px] font-bold uppercase ${lang===l?'bg-cyan-800 text-white':'text-slate-400 hover:text-white'}`}>{l}</button>)}
           </div>
         </nav>
       </div>
